@@ -1,0 +1,359 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  MODERATOR
+  EMPLOYER
+  CANDIDATE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BANNED
+}
+
+enum CompanyStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING
+  ACTIVE
+  CLOSED
+  ARCHIVED
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+  TEMPORARY
+}
+
+enum SalaryType {
+  RANGE
+  SPECIFIC
+  NEGOTIABLE
+  NOT_DISCLOSED
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWED
+  SHORTLISTED
+  INTERVIEW
+  OFFERED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PAUSED
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum EmailStatus {
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
+}
+
+enum ReportType {
+  JOB
+  COMPANY
+  USER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+// Models
+model User {
+  id                    String      @id @default(uuid())
+  email                 String      @unique
+  password              String
+  firstName             String
+  lastName              String
+  role                  UserRole    @default(CANDIDATE)
+  status                UserStatus  @default(ACTIVE)
+  phone                 String?
+  avatar                String?
+  lastLoginAt           DateTime?
+  emailVerified         Boolean     @default(false)
+  resetPasswordToken    String?
+  resetPasswordExpires  DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  applications          Application[]
+  postedJobs            Job[]
+  candidateProfile      CandidateProfile?
+  subscriptions         Subscription[]
+  reports               Report[]
+  companiesCreated      Company[]
+
+  @@map("users")
+}
+
+model Company {
+  id            String        @id @default(uuid())
+  name          String
+  description   String?       @db.Text
+  website       String?
+  email         String
+  phone         String?
+  logo          String?
+  location      String?
+  industry      String?
+  size          String?
+  status        CompanyStatus @default(PENDING)
+  verified      Boolean       @default(false)
+  socialLinks   Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  jobs          Job[]
+  createdById   String
+  createdBy     User          @relation(fields: [createdById], references: [id])
+
+  @@map("companies")
+}
+
+model Job {
+  id                String      @id @default(uuid())
+  title             String
+  description       String      @db.Text
+  responsibilities  String?     @db.Text
+  requirements      String?     @db.Text
+  benefits          String?     @db.Text
+  type              JobType
+  location          String
+  salaryType        SalaryType  @default(RANGE)
+  salaryMin         Decimal?    @db.Decimal(10, 2)
+  salaryMax         Decimal?    @db.Decimal(10, 2)
+  specificSalary    Decimal?    @db.Decimal(10, 2)
+  experienceLevel   String?
+  skills            Json?
+  status            JobStatus   @default(DRAFT)
+  featured          Boolean     @default(false)
+  sponsored         Boolean     @default(false)
+  views             Int         @default(0)
+  applicationCount  Int         @default(0)
+  expiresAt         DateTime?
+  publishedAt       DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  companyId         String
+  company           Company     @relation(fields: [companyId], references: [id])
+  postedById        String
+  postedBy          User        @relation(fields: [postedById], references: [id])
+  categoryId        String
+  category          Category    @relation(fields: [categoryId], references: [id])
+  applications      Application[]
+
+  @@map("jobs")
+}
+
+model Application {
+  id            String            @id @default(uuid())
+  coverLetter   String?           @db.Text
+  resumeUrl     String?
+  portfolioUrl  String?
+  status        ApplicationStatus @default(PENDING)
+  notes         String?           @db.Text
+  answers       Json?
+  appliedAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  jobId         String
+  job           Job               @relation(fields: [jobId], references: [id])
+  candidateId   String
+  candidate     User              @relation(fields: [candidateId], references: [id])
+
+  @@map("applications")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  description String? @db.Text
+  icon      String?
+  active    Boolean  @default(true)
+  jobCount  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jobs      Job[]
+
+  @@map("categories")
+}
+
+model CandidateProfile {
+  id            String   @id @default(uuid())
+  title         String?
+  bio           String?  @db.Text
+  location      String?
+  currentCompany String?
+  experienceYears String?
+  skills        Json?
+  education     Json?
+  experience    Json?
+  resumeUrl     String?
+  portfolioUrl  String?
+  socialLinks   Json?
+  expectedSalary Decimal? @db.Decimal(10, 2)
+  openToWork    Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+
+  @@map("candidate_profiles")
+}
+
+model Subscription {
+  id        String               @id @default(uuid())
+  status    SubscriptionStatus   @default(ACTIVE)
+  startDate DateTime
+  endDate   DateTime
+  cancelledAt DateTime?
+  autoRenew Boolean              @default(true)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id])
+  planId    String
+  plan      SubscriptionPlan     @relation(fields: [planId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model SubscriptionPlan {
+  id                String   @id @default(uuid())
+  name              String
+  description       String?  @db.Text
+  price             Decimal  @db.Decimal(10, 2)
+  period            String
+  features          Json
+  jobPostingLimit   Int?
+  featuredListings  Boolean  @default(false)
+  cvDatabaseAccess  Boolean  @default(false)
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  subscriptions     Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Coupon {
+  id        String      @id @default(uuid())
+  code      String      @unique
+  type      DiscountType
+  value     Decimal     @db.Decimal(10, 2)
+  usageLimit Int?
+  usageCount Int        @default(0)
+  expiresAt DateTime?
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@map("coupons")
+}
+
+model EmailTemplate {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  subject     String
+  htmlContent String   @db.Text
+  textContent String?  @db.Text
+  variables   Json?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("email_templates")
+}
+
+model EmailLog {
+  id           String      @id @default(uuid())
+  to           String
+  subject      String
+  status       EmailStatus @default(SENT)
+  openCount    Int         @default(0)
+  clickCount   Int         @default(0)
+  errorMessage String?     @db.Text
+  sentAt       DateTime    @default(now())
+
+  @@map("email_logs")
+}
+
+model SiteSettings {
+  id               String   @id @default(uuid())
+  siteName         String
+  logoUrl          String?
+  faviconUrl       String?
+  description      String?  @db.Text
+  contactEmail     String?
+  contactPhone     String?
+  address          String?
+  socialLinks      Json?
+  defaultCurrency  String   @default("USD")
+  timezone         String   @default("UTC")
+  maintenanceMode  Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model Report {
+  id          String       @id @default(uuid())
+  type        ReportType
+  entityId    String
+  reason      String
+  description String?      @db.Text
+  status      ReportStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+
+  reportedById String
+  reportedBy   User         @relation(fields: [reportedById], references: [id])
+
+  @@map("reports")
+}
